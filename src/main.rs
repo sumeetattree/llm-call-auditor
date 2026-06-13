@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use axum::routing::{get, post};
+use axum::routing::get;
 use llm_call_auditor::{api::mcp::McpServer, app_context::AppContext, database};
 use rmcp::transport::streamable_http_server::{
     StreamableHttpServerConfig, StreamableHttpService, session::local::LocalSessionManager,

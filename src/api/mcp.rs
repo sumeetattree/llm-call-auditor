@@ -25,6 +25,8 @@ pub struct CreateInvocationInput {
     pub tool_calls: Option<Vec<ToolCall>>,
 }
 
+
+
 #[derive(Clone)]
 pub struct McpServer {
     pub context: AppContext,
@@ -55,6 +57,14 @@ impl McpServer {
         )
         .await
         .map(|_| ())?)
+    }
+
+    #[tool(description = "Retrieves LLM invocations")]
+    pub async fn list_invocations(
+        &self,
+        Parameters(params): Parameters<ListInvocationsInput>,
+    ) -> Result<ListInvocationsResponse, rmcp::ErrorData> {
+
     }
 }
 
