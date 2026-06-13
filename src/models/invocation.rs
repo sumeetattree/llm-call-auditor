@@ -1,12 +1,8 @@
 use serde::{Deserialize, Serialize};
 use sqlx::prelude::FromRow;
-use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::{
-    app_error::AppError,
-    types::{AppResult, JsonMap, ToolCall},
-};
+use crate::types::{InvocationStatus, JsonMap, ToolCall};
 
 #[derive(Debug, Serialize, FromRow)]
 pub struct Invocation {
@@ -16,18 +12,47 @@ pub struct Invocation {
     pub model: String,
     #[sqlx(json)]
     pub model_parameters: JsonMap,
+    pub status: InvocationStatus,
     pub stop_reason: Option<String>,
     pub input_tokens: i64,
     pub output_tokens: i64,
     pub total_tokens: i64,
     pub cached_tokens: i64,
     pub reasoning_tokens: i64,
+    pub started_at: i64,
+    pub completed_at: Option<i64>,
+    pub duration_ms: Option<i64>,
+    pub ttft_ms: Option<i64>,
     #[sqlx(json)]
     pub tool_calls: Vec<ToolCall>,
+    pub tool_call_count: i64,
     pub created_at: i64,
 }
 
-#[derive(PartialEq, Eq, Hash, Deserialize, Copy, Clone)]
+#[derive(Debug, Serialize, FromRow)]
+pub struct InvocationPreview {
+    pub id: Uuid,
+    pub provider: String,
+    pub model: String,
+    pub status: InvocationStatus,
+    pub stop_reason: Option<String>,
+    pub input_tokens: i64,
+    pub output_tokens: i64,
+    pub total_tokens: i64,
+    pub cached_tokens: i64,
+    pub reasoning_tokens: i64,
+    pub duration_ms: Option<i64>,
+    pub ttft_ms: Option<i64>,
+    pub tool_call_count: i64,
+    pub created_at: i64,
+}
+impl From<&InvocationPreview> for serde_json::Value {
+    fn from(value: &InvocationPreview) -> Self {
+        serde_json::json!(value)
+    }
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema, Copy, Clone)]
 #[serde(rename_all = "snake_case")]
 pub enum InvocationSchema {
     Table,
@@ -36,12 +61,17 @@ pub enum InvocationSchema {
     Provider,
     Model,
     ModelParameters,
+    Status,
     StopReason,
     InputTokens,
     OutputTokens,
     TotalTokens,
     CachedTokens,
     ReasoningTokens,
+    StartedAt,
+    CompletedAt,
+    DurationMs,
+    TtftMs,
     ToolCalls,
     ToolCallCount,
     CreatedAt,
@@ -49,19 +79,24 @@ pub enum InvocationSchema {
 
 impl InvocationSchema {
     #[inline]
-    pub fn columns() -> [InvocationSchema; 14] {
+    pub fn columns() -> [InvocationSchema; 19] {
         [
             Self::Id,
             Self::RequestUid,
             Self::Provider,
             Self::Model,
             Self::ModelParameters,
+            Self::Status,
             Self::StopReason,
             Self::InputTokens,
             Self::OutputTokens,
             Self::TotalTokens,
             Self::CachedTokens,
             Self::ReasoningTokens,
+            Self::StartedAt,
+            Self::CompletedAt,
+            Self::DurationMs,
+            Self::TtftMs,
             Self::ToolCalls,
             Self::ToolCallCount,
             Self::CreatedAt,
@@ -83,12 +118,17 @@ impl InvocationSchema {
             Self::Provider => "provider",
             Self::Model => "model",
             Self::ModelParameters => "model_parameters",
+            Self::Status => "status",
             Self::StopReason => "stop_reason",
             Self::InputTokens => "input_tokens",
             Self::OutputTokens => "output_tokens",
             Self::TotalTokens => "total_tokens",
             Self::CachedTokens => "cached_tokens",
             Self::ReasoningTokens => "reasoning_tokens",
+            Self::StartedAt => "started_at",
+            Self::CompletedAt => "completed_at",
+            Self::DurationMs => "duration_ms",
+            Self::TtftMs => "ttft_ms",
             Self::ToolCalls => "tool_calls",
             Self::ToolCallCount => "tool_call_count",
             Self::CreatedAt => "created_at",
@@ -96,11 +136,9 @@ impl InvocationSchema {
     }
 }
 
-impl Invocation {
+impl std::fmt::Display for InvocationSchema {
     #[inline]
-    pub fn created_at_utc(&self) -> AppResult<OffsetDateTime> {
-        OffsetDateTime::from_unix_timestamp(self.created_at).map_err(|_e| {
-            AppError::InternalServerError("invalid unix timestamp in invocations.created_at".into())
-        })
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
     }
 }

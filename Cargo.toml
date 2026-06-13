@@ -18,6 +18,9 @@ thiserror = { version = "2" }
 time = { version = "0.3", features = ["serde"] }
 tracing = { version = "0.1" }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+twox-hash = "2.1"
+base64 = "0.22"
+rand = "0.8"
 
 [profile.dev.package.sqlx-macros]
 opt-level = 3

@@ -1,11 +1,10 @@
 use serde::Deserialize;
-use sqlx::{QueryBuilder, Sqlite};
 use uuid::Uuid;
 
 use crate::{
     app_context::AppContext,
-    app_error::AppError,
-    models::invocation::{Invocation, InvocationSchema},
+    models::invocation::Invocation,
+    operations::batch_create_invocation::batch_create_invocation,
     types::{AppResult, JsonMap, ToolCall},
 };
 
@@ -18,70 +17,23 @@ pub struct CreateInvocationInput {
     pub stop_reason: Option<String>,
     pub input_tokens: i64,
     pub output_tokens: i64,
-    pub total_tokens: i64,
-    pub cached_tokens: i64,
-    pub reasoning_tokens: i64,
+    pub total_tokens: Option<i64>,
+    pub cached_tokens: Option<i64>,
+    pub reasoning_tokens: Option<i64>,
     pub tool_calls: Option<Vec<ToolCall>>,
+    pub started_at: i64,
+    pub completed_at: Option<i64>,
+    pub ttft_ms: Option<i64>,
 }
 
 pub async fn create_invocation(
     context: &AppContext,
     input: CreateInvocationInput,
 ) -> AppResult<Invocation> {
-    let pool = context.pool();
-
-    let id = Uuid::now_v7();
-    let model_parameters = serde_json::to_string(&input.model_parameters)
-        .map_err(|e| AppError::InvalidArgument(e.to_string()))?;
-    let tool_calls = serde_json::to_string(&input.tool_calls.unwrap_or_default())
-        .map_err(|e| AppError::InvalidArgument(e.to_string()))?;
-
-    use InvocationSchema::*;
-    let invocation = QueryBuilder::<Sqlite>::new(format!(
-        "INSERT INTO {} ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) VALUES (",
-        Table.as_str(),
-        Id.as_str(),
-        RequestUid.as_str(),
-        Provider.as_str(),
-        Model.as_str(),
-        ModelParameters.as_str(),
-        StopReason.as_str(),
-        InputTokens.as_str(),
-        OutputTokens.as_str(),
-        TotalTokens.as_str(),
-        CachedTokens.as_str(),
-        ReasoningTokens.as_str(),
-        ToolCalls.as_str(),
-    ))
-    .push_bind(id)
-    .push(", ")
-    .push_bind(input.request_uid.to_string())
-    .push(", ")
-    .push_bind(input.provider)
-    .push(", ")
-    .push_bind(input.model)
-    .push(", ")
-    .push_bind(model_parameters)
-    .push(", ")
-    .push_bind(input.stop_reason)
-    .push(", ")
-    .push_bind(input.input_tokens)
-    .push(", ")
-    .push_bind(input.output_tokens)
-    .push(", ")
-    .push_bind(input.total_tokens)
-    .push(", ")
-    .push_bind(input.cached_tokens)
-    .push(", ")
-    .push_bind(input.reasoning_tokens)
-    .push(", ")
-    .push_bind(tool_calls)
-    .push(") RETURNING *")
-    .build_query_as::<Invocation>()
-    .fetch_one(pool)
-    .await?;
-
-    Ok(invocation)
+    batch_create_invocation(context, vec![input], Some(1))
+        .await?
+        .pop()
+        .ok_or_else(|| app_error!("batch insert returned no rows"))
 }
 
 #[cfg(test)]
@@ -89,6 +41,7 @@ mod tests {
     use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
     use super::*;
+    use crate::{app_context::AppContext, types::ToolCall};
 
     async fn test_context() -> AppContext {
         let options = SqliteConnectOptions::new()
@@ -118,10 +71,13 @@ mod tests {
             stop_reason: Some("end_turn".into()),
             input_tokens: 100,
             output_tokens: 200,
-            total_tokens: 300,
-            cached_tokens: 0,
-            reasoning_tokens: 0,
+            total_tokens: Some(300),
+            cached_tokens: Some(0),
+            reasoning_tokens: Some(0),
             tool_calls: None,
+            started_at: 1_000_000_000_000,
+            completed_at: Some(1_000_000_005_000),
+            ttft_ms: Some(300),
         }
     }
 
@@ -150,6 +106,7 @@ mod tests {
         let mut input = sample_input();
         input.tool_calls = Some(vec![ToolCall {
             id: "call_123".into(),
+            name: "search_web".into(),
             args: serde_json::from_str(r#"{"query": "hello"}"#).unwrap(),
         }]);
 
