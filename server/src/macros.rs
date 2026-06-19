@@ -11,9 +11,7 @@ macro_rules! impl_try_from_json {
 
             #[inline]
             fn try_from(v: &::serde_json::Value) -> Result<Self, Self::Error> {
-                <$ty>::deserialize(v).map_err(|e| {
-                    ::serde::ser::Error::custom(__error_msg!($ty, e))
-                })
+                <$ty>::deserialize(v).map_err(|e| ::serde::ser::Error::custom(__error_msg!($ty, e)))
             }
         }
     };
@@ -31,9 +29,8 @@ macro_rules! impl_try_from_vec {
 
             #[inline]
             fn try_from(v: &[u8]) -> Result<Self, Self::Error> {
-                serde_json::from_slice::<$ty>(v).map_err(|e| {
-                    ::serde::ser::Error::custom(__error_msg!($ty, e))
-                })
+                serde_json::from_slice::<$ty>(v)
+                    .map_err(|e| ::serde::ser::Error::custom(__error_msg!($ty, e)))
             }
         }
     };
@@ -41,10 +38,6 @@ macro_rules! impl_try_from_vec {
 
 macro_rules! __error_msg {
     ($ty:ty, $e:expr) => {
-        ::std::format!(
-            "invalid shape for `{}`: {:#?}",
-            ::std::stringify!($ty),
-            $e
-        )
+        ::std::format!("invalid shape for `{}`: {:#?}", ::std::stringify!($ty), $e)
     };
 }

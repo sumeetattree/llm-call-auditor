@@ -6,7 +6,12 @@ use sqlx::{QueryBuilder, Sqlite};
 use uuid::Uuid;
 
 use crate::{
-    app_context::AppContext, models::invocation::{InvocationPreview, InvocationSchema::{self, *}}, types::AppResult
+    app_context::AppContext,
+    models::invocation::{
+        InvocationPreview,
+        InvocationSchema::{self, *},
+    },
+    types::AppResult,
 };
 
 #[derive(Deserialize)]
@@ -73,7 +78,8 @@ pub async fn list_invocations(
 
     match input.cursor.as_ref() {
         Some(c_payload) => {
-            let cursor = CursorPayload::decode_base64(c_payload.as_bytes()).map_err(|e| app_error!(e))?;
+            let cursor =
+                CursorPayload::decode_base64(c_payload.as_bytes()).map_err(|e| app_error!(e))?;
 
             if let Some(filter) = input.filters.as_ref() {
                 let hash = filter_hash(filter)?;
@@ -82,7 +88,10 @@ pub async fn list_invocations(
             }
 
             if cursor.filter_hash != current_filter_hash {
-                raise!(InvalidArgument, "Incompatible cursor for this filter combination. Try again after clearing the cursor.");
+                raise!(
+                    InvalidArgument,
+                    "Incompatible cursor for this filter combination. Try again after clearing the cursor."
+                );
             }
 
             // generate a simplified ordering clause if last_value was missing
@@ -93,29 +102,20 @@ pub async fn list_invocations(
                     // WHERE (<sort_column>, id) < or > (last_value, last_id)
                     let ordering_field = cursor.order.field;
                     let op = if cursor.order.direction == OrderDir::Desc {
-                            "<"
-                        } else {
-                            ">"
-                        };
-                    qb.push(format_args!(
-                        " WHERE ({}, {}) {} (",
-                        ordering_field,
-                        Id,
-                        op,
-                    ));
+                        "<"
+                    } else {
+                        ">"
+                    };
+                    qb.push(format_args!(" WHERE ({}, {}) {} (", ordering_field, Id, op,));
                     qb.push_bind(last_value);
                     qb.push(", ");
                     qb.push_bind(cursor.last_id);
                     qb.push(") ");
-                },
+                }
                 None => {
                     // WHERE id < last_id (we sort by desc by default)
-                    qb.push(format_args!(
-                        " WHERE {} < {}",
-                        Id,
-                        OrderDir::default(),
-                    ));
-                },
+                    qb.push(format_args!(" WHERE {} < {}", Id, OrderDir::default(),));
+                }
             }
 
             has_where = true;
@@ -135,16 +135,12 @@ pub async fn list_invocations(
             qb.push(format_args!(
                 " ({field} {dir}, {} {dir})",
                 Id,
-                field=order.field,
-                dir=order.direction,
+                field = order.field,
+                dir = order.direction,
             ));
         }
         None => {
-            qb.push(format_args!(
-                " {} {} ",
-                Id,
-                OrderDir::default(),
-            ));
+            qb.push(format_args!(" {} {} ", Id, OrderDir::default(),));
         }
     }
     qb.push(" LIMIT ");
@@ -166,20 +162,23 @@ pub async fn list_invocations(
     }
 
     let next_cursor = match invocations.last() {
-        Some(last) => Some(CursorPayload {
-            last_value: match input.order.as_ref() {
-                Some(order) => {
-                    serde_json::Value::from(last).get(order.field.as_str()).cloned()
-                }
-                None => None,
-            },
-            order: input.order.unwrap_or(InvocationOrder {
-                field: Id,
-                direction: OrderDir::default()
-            }),
-            last_id: last.id,
-            filter_hash: current_filter_hash,
-        }.encode_base64()?),
+        Some(last) => Some(
+            CursorPayload {
+                last_value: match input.order.as_ref() {
+                    Some(order) => serde_json::Value::from(last)
+                        .get(order.field.as_str())
+                        .cloned(),
+                    None => None,
+                },
+                order: input.order.unwrap_or(InvocationOrder {
+                    field: Id,
+                    direction: OrderDir::default(),
+                }),
+                last_id: last.id,
+                filter_hash: current_filter_hash,
+            }
+            .encode_base64()?,
+        ),
         None => None,
     };
 
@@ -204,8 +203,7 @@ impl CursorPayload {
         let bytes = serde_json::to_vec(&self)
             .map_err(|e| app_error!("failed to encode cursor payload: {:#?}", e))?;
 
-        Ok(base64::engine::general_purpose::STANDARD
-            .encode(&bytes))
+        Ok(base64::engine::general_purpose::STANDARD.encode(&bytes))
     }
 
     fn decode_base64<T: AsRef<[u8]>>(payload: T) -> AppResult<Self> {
@@ -225,7 +223,7 @@ impl From<CursorPayload> for serde_json::Value {
 }
 
 fn filter_hash(filter: &InvocationFilter) -> AppResult<u64> {
-    let mut hasher =twox_hash::XxHash64::default();
+    let mut hasher = twox_hash::XxHash64::default();
 
     let json_payload = serde_json::to_vec(&filter)
         .map_err(|e| app_error!("failed to compute filter hash: {}", e))?;
@@ -237,10 +235,19 @@ fn filter_hash(filter: &InvocationFilter) -> AppResult<u64> {
 
 fn build_query_for_preview() -> QueryBuilder<Sqlite> {
     let cols = [
-        Id, Provider, Model, StopReason,
-        InputTokens, OutputTokens, TotalTokens,
-        CachedTokens, ReasoningTokens,
-        DurationMs, TtftMs, ToolCallCount, CreatedAt,
+        Id,
+        Provider,
+        Model,
+        StopReason,
+        InputTokens,
+        OutputTokens,
+        TotalTokens,
+        CachedTokens,
+        ReasoningTokens,
+        DurationMs,
+        TtftMs,
+        ToolCallCount,
+        CreatedAt,
     ]
     .map(InvocationSchema::as_str)
     .join(", ");

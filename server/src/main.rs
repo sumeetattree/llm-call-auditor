@@ -1,11 +1,12 @@
 use std::sync::Arc;
 
 use axum::routing::get;
-use llm_call_auditor::{api::mcp::McpServer, app_context::AppContext, database};
 use rmcp::transport::streamable_http_server::{
     StreamableHttpServerConfig, StreamableHttpService, session::local::LocalSessionManager,
 };
+use server::{api::mcp::McpServer, app_context::AppContext, database};
 use tokio::net::TcpListener;
+use tower_http::cors::CorsLayer;
 use tracing_subscriber::{EnvFilter, fmt};
 
 #[tokio::main]
@@ -28,7 +29,8 @@ async fn main() -> anyhow::Result<()> {
 
     let router = axum::Router::new()
         .route("/health", get(async || "OK"))
-        .nest_service("/mcp", service);
+        .nest_service("/mcp", service)
+        .layer(CorsLayer::permissive());
 
     let addr = format!(
         "0.0.0.0:{}",

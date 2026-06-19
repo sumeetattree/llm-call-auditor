@@ -4,15 +4,14 @@
 //!   cargo run --bin seed             # inserts 50 records
 //!   cargo run --bin seed -- 200      # inserts 200 records
 
-use llm_call_auditor::{
+use rand::Rng;
+use server::{
     app_context::AppContext,
     database,
     operations::{
-        batch_create_invocation::batch_create_invocation,
-        create_invocation::CreateInvocationInput,
+        batch_create_invocation::batch_create_invocation, create_invocation::CreateInvocationInput,
     },
 };
-use rand::Rng;
 use uuid::Uuid;
 
 const PROVIDERS: &[&str] = &["anthropic", "openai", "google"];
@@ -70,21 +69,25 @@ async fn main() -> anyhow::Result<()> {
 
             let input_tokens = rng.gen_range(100_i64..8_000);
             let output_tokens = rng.gen_range(50_i64..4_000);
-            let cached_tokens = rng.gen_bool(0.3).then(|| rng.gen_range(0..input_tokens / 2));
+            let cached_tokens = rng
+                .gen_bool(0.3)
+                .then(|| rng.gen_range(0..input_tokens / 2));
             let reasoning_tokens = rng.gen_bool(0.2).then(|| rng.gen_range(0_i64..500));
 
             let age_ms = rng.gen_range(0_i64..30 * 24 * 60 * 60 * 1000);
             let started_at = now_ms - age_ms;
             let duration_ms = rng.gen_range(200_i64..15_000);
             let completed_at = started_at + duration_ms;
-            let ttft_ms = rng.gen_bool(0.8).then(|| rng.gen_range(50_i64..duration_ms.min(2_000)));
+            let ttft_ms = rng
+                .gen_bool(0.8)
+                .then(|| rng.gen_range(50_i64..duration_ms.min(2_000)));
 
             let tool_calls = if stop_reason == Some("tool_use") || rng.gen_bool(0.25) {
                 let n = rng.gen_range(1usize..4);
                 (0..n)
                     .map(|_| {
                         let name = TOOL_NAMES[rng.gen_range(0..TOOL_NAMES.len())];
-                        llm_call_auditor::types::ToolCall {
+                        server::types::ToolCall {
                             id: format!("call_{}", Uuid::new_v4().simple()),
                             name: name.to_owned(),
                             args: serde_json::from_value(serde_json::json!({

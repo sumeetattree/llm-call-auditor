@@ -166,8 +166,10 @@ fn invocations_to_markdown(invocations: &[InvocationPreview]) -> String {
             inv.total_tokens,
             inv.cached_tokens,
             inv.reasoning_tokens,
-            inv.duration_ms.map_or_else(|| "-".to_owned(), |v| v.to_string()),
-            inv.ttft_ms.map_or_else(|| "-".to_owned(), |v| v.to_string()),
+            inv.duration_ms
+                .map_or_else(|| "-".to_owned(), |v| v.to_string()),
+            inv.ttft_ms
+                .map_or_else(|| "-".to_owned(), |v| v.to_string()),
             inv.tool_call_count,
             inv.created_at,
         ));
@@ -211,7 +213,9 @@ impl McpServer {
         .map(|_| ())?)
     }
 
-    #[tool(description = "Finalizes an in-flight invocation. Sets completed_at, and optionally ttft_ms, and status (is auto-set to completed).")]
+    #[tool(
+        description = "Finalizes an in-flight invocation. Sets completed_at, and optionally ttft_ms, and status (is auto-set to completed)."
+    )]
     pub async fn commit_invocation(
         &self,
         Parameters(params): Parameters<CommitInvocationInput>,
@@ -247,5 +251,5 @@ impl McpServer {
     }
 }
 
-#[tool_handler(name = "llm_call_auditor", version = "1.0.0")]
+#[tool_handler(name = "server", version = "1.0.0")]
 impl ServerHandler for McpServer {}

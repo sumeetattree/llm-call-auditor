@@ -75,11 +75,9 @@ impl From<AppError> for rmcp::model::ErrorData {
 
         match &e {
             AppError::InternalServerError(_) => Self::internal_error(msg, None),
-            AppError::NotFound(_) => Self::new(
-                rmcp::model::ErrorCode::RESOURCE_NOT_FOUND,
-                msg,
-                None,
-            ),
+            AppError::NotFound(_) => {
+                Self::new(rmcp::model::ErrorCode::RESOURCE_NOT_FOUND, msg, None)
+            }
             AppError::InvalidArgument(_) => Self::invalid_params(msg, None),
         }
     }

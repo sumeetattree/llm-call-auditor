@@ -38,8 +38,9 @@ impl TryFrom<CreateInvocationInput> for PreparedRow {
             .map_err(|e| app_error!(InvalidArgument, "{e:?}"))?;
         let tool_calls = serde_json::to_string(&input.tool_calls.unwrap_or_default())
             .map_err(|e| app_error!(InvalidArgument, "{e:?}"))?;
-        let total_tokens =
-            input.total_tokens.unwrap_or(input.input_tokens + input.output_tokens);
+        let total_tokens = input
+            .total_tokens
+            .unwrap_or(input.input_tokens + input.output_tokens);
 
         let status = if input.completed_at.is_some() {
             InvocationStatus::Completed
@@ -87,9 +88,22 @@ pub async fn batch_create_invocation(
 
     use InvocationSchema::*;
     let col_list = [
-        Id, RequestUid, Provider, Model, ModelParameters, Status, StopReason,
-        InputTokens, OutputTokens, TotalTokens, CachedTokens, ReasoningTokens, ToolCalls,
-        StartedAt, CompletedAt, TtftMs,
+        Id,
+        RequestUid,
+        Provider,
+        Model,
+        ModelParameters,
+        Status,
+        StopReason,
+        InputTokens,
+        OutputTokens,
+        TotalTokens,
+        CachedTokens,
+        ReasoningTokens,
+        ToolCalls,
+        StartedAt,
+        CompletedAt,
+        TtftMs,
     ]
     .map(InvocationSchema::as_str)
     .join(", ");

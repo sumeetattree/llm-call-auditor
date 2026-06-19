@@ -1,10 +1,13 @@
-[package]
-name = "llm-call-auditor"
-version = "0.1.0"
-edition = "2024"
+[workspace]
+resolver = "3"
+members = [
+    "demo-agent",
+    "server"
+]
 
-[dependencies]
+[workspace.dependencies]
 axum = { version = "0.8" }
+tower-http = { version = "0.6", features = ["cors"] }
 tokio = { version = "1.52", features = [ "macros", "rt-multi-thread" ] }
 sqlx = { version = "0.9", features = [ "runtime-tokio", "tls-native-tls", "sqlite-unbundled", "time", "bigdecimal", "uuid", "derive", "macros", "migrate", "json" ] }
 dotenvy = "0.15"
@@ -21,6 +24,3 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 twox-hash = "2.1"
 base64 = "0.22"
 rand = "0.8"
-
-[profile.dev.package.sqlx-macros]
-opt-level = 3
